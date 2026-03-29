@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 LED Control | Cyber Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0a0f1e 0%, #0a0f1e 50%, #0f1525 100%);
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Animated background grid */
+        body::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(40px, 40px); }
+        }
+
+        /* Floating particles */
+        .particles {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .particle {
+            position: absolute;
+            background: rgba(0, 255, 255, 0.4);
+            border-radius: 50%;
+            animation: float 6s infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) translateX(0); opacity: 0; }
+            50% { opacity: 0.5; }
+            100% { transform: translateY(-100px) translateX(50px); opacity: 0; }
+        }
+
+        /* Main container */
+        .dashboard {
+            position: relative;
+            z-index: 2;
+            width: 90%;
+            max-width: 550px;
+            background: rgba(15, 20, 35, 0.7);
+            backdrop-filter: blur(20px);
+            border-radius: 32px;
+            padding: 35px 30px;
+            border: 1px solid rgba(0, 255, 255, 0.2);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(0, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .dashboard:hover {
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 50px rgba(0, 255, 255, 0.2);
+            border-color: rgba(0, 255, 255, 0.4);
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            background: linear-gradient(135deg, #00ffff, #ff00ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .header p {
+            color: #8892b0;
+            font-size: 12px;
+            margin-top: 8px;
+            letter-spacing: 1px;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 10px;
+            color: #00ffff;
+            margin-top: 10px;
+        }
+
+        /* LED Circle */
+        .led-section {
+            text-align: center;
+            margin-bottom: 35px;
+            position: relative;
+        }
+
+        .led-circle {
+            width: 180px;
+            height: 180px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .led-glow {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #1a1f2e;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5), 0 0 30px rgba(0,0,0,0.3);
+        }
+
+        .led-glow.on {
+            background: radial-gradient(circle at 30% 30%, #00ccff, #0066cc);
+            box-shadow: 0 0 40px #00ccff, 0 0 80px rgba(0, 204, 255, 0.4), inset 0 0 20px rgba(255,255,255,0.3);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 40px #00ccff, 0 0 60px rgba(0, 204, 255, 0.3); }
+            50% { box-shadow: 0 0 60px #00ffff, 0 0 100px rgba(0, 255, 255, 0.5); }
+        }
+
+        .led-icon {
+            font-size: 70px;
+            opacity: 0.3;
+            transition: all 0.3s;
+        }
+
+        .led-glow.on .led-icon {
+            opacity: 1;
+            filter: drop-shadow(0 0 10px white);
+        }
+
+        .led-label {
+            margin-top: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .led-label.on {
+            color: #00ffff;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        .led-label.off {
+            color: #4a5568;
+        }
+
+        /* Control Buttons */
+        .controls {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            padding: 14px 35px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:active::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-on {
+            background: linear-gradient(135deg, #00ccff, #0099cc);
+            color: white;
+            box-shadow: 0 5px 20px rgba(0, 204, 255, 0.3);
+        }
+
+        .btn-on:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(0, 204, 255, 0.5);
+        }
+
+        .btn-off {
+            background: linear-gradient(135deg, #ff3366, #cc0033);
+            color: white;
+            box-shadow: 0 5px 20px rgba(255, 51, 102, 0.3);
+        }
+
+        .btn-off:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(255, 51, 102, 0.5);
+        }
+
+        /* Stats Panel */
+        .stats {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid rgba(0, 255, 255, 0.1);
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.1);
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            color: #8892b0;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            color: #00ffff;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        /* Connection Status */
+        .connection {
+            text-align: center;
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+
+        .connection.connected {
+            background: rgba(0, 255, 255, 0.1);
+            color: #00ffff;
+            border: 1px solid rgba(0, 255, 255, 0.2);
+        }
+
+        .connection.disconnected {
+            background: rgba(255, 51, 102, 0.1);
+            color: #ff3366;
+            border: 1px solid rgba(255, 51, 102, 0.2);
+        }
+
+        /* Live indicator */
+        .live-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00ff00;
+            margin-right: 8px;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            margin-top: 25px;
+            font-size: 10px;
+            color: #4a5568;
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    
+    <div class="dashboard">
+        <div class="header">
+            <h1>⚡ NEON CONTROLLER ⚡</h1>
+            <p>ESP32 ASSIGNMENT 1 | SINGLE LED SYSTEM</p>
+            <div class="badge">🔵 CYBER DASHBOARD v1.0</div>
+        </div>
+
+        <div class="led-section">
+            <div class="led-circle">
+                <div class="led-glow" id="ledGlow">
+                    <div class="led-icon">💡</div>
+                </div>
+            </div>
+            <div class="led-label" id="ledLabel">OFFLINE</div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-on" onclick="setLED(1)">
+                🔘 POWER ON
+            </button>
+            <button class="btn btn-off" onclick="setLED(0)">
+                ⚡ POWER OFF
+            </button>
+        </div>
+
+        <div class="stats">
+            <div class="stat-item">
+                <span class="stat-label">📊 SYSTEM STATUS</span>
+                <span class="stat-value" id="sysStatus">ACTIVE</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">🕐 LAST UPDATE</span>
+                <span class="stat-value" id="lastUpdate">--:--:--</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">🎛️ CONTROL MODE</span>
+                <span class="stat-value">MANUAL / REAL-TIME</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">📡 SIGNAL</span>
+                <span class="stat-value" id="signal">CONNECTED</span>
+            </div>
+        </div>
+
+        <div class="connection connected" id="connection">
+            <span class="live-indicator"></span>
+            LIVE SYNC ACTIVE
+        </div>
+
+        <div class="footer">
+            ESP32 IOT PLATFORM | LED CONTROL SYSTEM | REAL-TIME DATABASE SYNC
+        </div>
+    </div>
+
+    <script>
+        // Create floating particles
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.width = Math.random() * 3 + 1 + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.animationDelay = Math.random() * 5 + 's';
+                particle.style.animationDuration = Math.random() * 3 + 2 + 's';
+                container.appendChild(particle);
+            }
+        }
+        
+        createParticles();
+
+        // API URL
+        const API_URL = 'http://192.168.1.55/simple_led.php';
+
+        // Update LED display
+        function updateLED(state) {
+            const ledGlow = document.getElementById('ledGlow');
+            const ledLabel = document.getElementById('ledLabel');
+            
+            if (state == 1) {
+                ledGlow.classList.add('on');
+                ledLabel.className = 'led-label on';
+                ledLabel.innerHTML = '🔵 POWER ON 🔵';
+            } else {
+                ledGlow.classList.remove('on');
+                ledLabel.className = 'led-label off';
+                ledLabel.innerHTML = '⚫ POWER OFF ⚫';
+            }
+        }
+
+        // Update timestamp
+        function updateTimestamp() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { hour12: false });
+            document.getElementById('lastUpdate').innerHTML = timeString;
+        }
+
+        // Set LED state
+        async function setLED(state) {
+            try {
+                const response = await fetch(`${API_URL}?set=${state}`);
+                const data = await response.text();
+                const ledState = parseInt(data.trim());
+                updateLED(ledState);
+                updateTimestamp();
+                
+                // Visual feedback on button click
+                const btn = state === 1 ? '.btn-on' : '.btn-off';
+                const element = document.querySelector(btn);
+                element.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    element.style.transform = '';
+                }, 200);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('connection').className = 'connection disconnected';
+                document.getElementById('connection').innerHTML = '⚠️ CONNECTION LOST - CHECK SERVER';
+                document.getElementById('signal').innerHTML = 'OFFLINE';
+            }
+        }
+
+        // Get current LED state
+        async function getLEDState() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.text();
+                const ledState = parseInt(data.trim());
+                
+                if (!isNaN(ledState)) {
+                    updateLED(ledState);
+                    document.getElementById('connection').className = 'connection connected';
+                    document.getElementById('connection').innerHTML = '<span class="live-indicator"></span>LIVE SYNC ACTIVE';
+                    document.getElementById('signal').innerHTML = 'CONNECTED';
+                    document.getElementById('sysStatus').innerHTML = 'ONLINE';
+                }
+            } catch (error) {
+                console.error('Error fetching state:', error);
+                document.getElementById('connection').className = 'connection disconnected';
+                document.getElementById('connection').innerHTML = '⚠️ CONNECTION LOST - CHECK SERVER';
+                document.getElementById('signal').innerHTML = 'OFFLINE';
+                document.getElementById('sysStatus').innerHTML = 'OFFLINE';
+            }
+        }
+
+        // Auto-refresh every 1.5 seconds
+        setInterval(getLEDState, 1500);
+        setInterval(updateTimestamp, 1000);
+        
+        // Initial load
+        getLEDState();
+        updateTimestamp();
+    </script>
+</body>
+</html>
